@@ -42,9 +42,8 @@ test("places every supported torch where it lands", async (ctx) => {
 
     for (const [throwable, placed] of torches) {
       await ctx.commands.run(`/setblock ${landing.x} ${landing.y} ${landing.z} minecraft:air`);
-      await ctx.commands.run(replaceMainHand(throwable));
-      await ctx.player.inventory().waitForItem(throwable, { selected: true, timeout: "5s" });
       await ctx.player.teleport(launch);
+      await holdAfterMoving(ctx, throwable);
       await ctx.player.lookAt(pos(0.5, 70, 2.5));
       await ctx.player.useItem();
       await expect(async () => (await ctx.world.block(landing)).id)
@@ -92,14 +91,13 @@ async function assertMobHit(ctx: TeaKitTestContext) {
     "/gamemode creative @s",
     `/fill -2 ${arenaY - 1} 6 2 ${arenaY - 1} 10 minecraft:stone replace`,
     `/fill -2 ${arenaY} 6 2 ${arenaY + 5} 10 minecraft:air replace`,
-    `/tp @s 0.5 ${arenaY} 6.5`,
     `/summon ${type} ${arena.x} ${arena.y} ${arena.z} {NoAI:1b,Health:1.0f}`,
-    replaceMainHand("torchtoss:throwable_torch"),
   ]);
 
   const mobs = ctx.entities.query({ type, origin: arena, radius: 16 });
   await mobs.waitForCount(1, { timeout: "3s" });
   await ctx.player.teleport(pos(0.5, arenaY, 7));
+  await holdAfterMoving(ctx, "torchtoss:throwable_torch");
   await ctx.player.lookAt(pos(0.5, arenaY + 0.5, 8.5));
 
   await ctx.player.useItem();
@@ -116,6 +114,15 @@ async function cleanup(ctx: TeaKitTestContext) {
     "/fill -2 69 0 4 75 12 minecraft:air replace",
     "/fill -2 199 6 2 205 10 minecraft:air replace",
   ]);
+}
+
+/**
+ * Swaps in a different item after a teleport and waits until the client holds it. The server sends
+ * packets in order, so the client has moved too, and lookAt aims from the new spot, not the old one.
+ */
+async function holdAfterMoving(ctx: TeaKitTestContext, item: string) {
+  await ctx.commands.run(replaceMainHand(item));
+  await ctx.player.inventory().waitForItem(item, { selected: true, timeout: "5s" });
 }
 
 function replaceMainHand(item: string): string {
