@@ -11,7 +11,7 @@ Requires [Amber](https://modrinth.com/mod/amber) and [Konfig](https://modrinth.c
 
 ## Development
 
-Torch Toss is maintained for Minecraft 1.18.2, 1.19.4, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, and 26.3. Shared gameplay code and stable assets live in the top-level `common`, `fabric`, `forge`, and `neoforge` roots. Minecraft-version-specific resources live under `versions/<minecraft>/...`.
+Torch Toss is maintained for Minecraft 1.18.2, 1.19.4, 1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, and 26.4. Shared gameplay code and stable assets live in the top-level `common`, `fabric`, `forge`, and `neoforge` roots. Minecraft-version-specific resources live under `versions/<minecraft>/...`.
 
 Generated runtime resources are committed as source artifacts under:
 
