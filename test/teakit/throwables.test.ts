@@ -1,4 +1,4 @@
-import { Capability, Readiness, describe, expect, pos, test } from "@teakit/test";
+import { Capability, Readiness, beforeAll, describe, expect, pos, test } from "@teakit/test";
 import type { TeaKitTestContext } from "@teakit/test";
 
 const launch = pos(0.5, 70, 0.5);
@@ -17,10 +17,18 @@ describe.configure({
     Capability.ServerCommands,
     Capability.WorldBlock,
     Capability.WorldEntities,
+    Capability.WorldTime,
   ],
 });
 
-test("throws every supported torch and damages a nearby mob", async (ctx) => {
+// A server ignores item use from a player who joined less than 60 ticks ago, until the client reports
+// that it has loaded. Waiting those ticks out keeps an early throw from vanishing.
+beforeAll(async (ctx) => {
+  const start = await gameTime(ctx);
+  while ((await gameTime(ctx)) < start + 61) await ctx.runtime.wait(100);
+});
+
+test("places every supported torch where it lands", async (ctx) => {
   const version = (await ctx.runtime.summary()).minecraftVersion ?? "0";
   await prepare(ctx);
 
@@ -43,12 +51,26 @@ test("throws every supported torch and damages a nearby mob", async (ctx) => {
         .toEventuallyEqual(placed, { timeout: "5s", interval: 100 });
     }
 
-    await assertMobHit(ctx);
     await ctx.client.screenshot(`torchtoss-throwables-${version}`);
   } finally {
     await cleanup(ctx);
   }
 });
+
+test("a thrown torch kills a nearby mob", async (ctx) => {
+  await cleanup(ctx);
+  try {
+    await assertMobHit(ctx);
+  } finally {
+    await cleanup(ctx);
+  }
+});
+
+async function gameTime(ctx: TeaKitTestContext): Promise<number> {
+  const time = (await ctx.world.time()).gameTime;
+  if (time === undefined) throw new Error("The runtime did not report the world's game time");
+  return time;
+}
 
 async function prepare(ctx: TeaKitTestContext) {
   await cleanup(ctx);
