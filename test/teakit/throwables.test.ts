@@ -1,5 +1,5 @@
 import { Capability, Readiness, beforeAll, describe, expect, pos, test } from "@teakit/test";
-import type { TeaKitTestContext } from "@teakit/test";
+import type { ItemId, TeaKitTestContext } from "@teakit/test";
 
 const launch = pos(0.5, 70, 0.5);
 const landing = pos(0, 70, 2);
@@ -120,12 +120,12 @@ async function cleanup(ctx: TeaKitTestContext) {
  * Swaps in a different item after a teleport and waits until the client holds it. The server sends
  * packets in order, so the client has moved too, and lookAt aims from the new spot, not the old one.
  */
-async function holdAfterMoving(ctx: TeaKitTestContext, item: string) {
+async function holdAfterMoving(ctx: TeaKitTestContext, item: ItemId) {
   await ctx.commands.run(replaceMainHand(item));
   await ctx.player.inventory().waitForItem(item, { selected: true, timeout: "5s" });
 }
 
-function replaceMainHand(item: string): string {
+function replaceMainHand(item: ItemId): string {
   return `/item replace entity @s weapon.mainhand with ${item}`;
 }
 
