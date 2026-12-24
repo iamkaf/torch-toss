@@ -35,7 +35,8 @@ public final class ThrowableTorchImpactHandler {
     }
 
     public static boolean handleImpact(Snowball projectile, HitResult result) {
-        ItemStack item = projectile.getItem();
+        // Placing the torch uses up the stack, and the snowball still needs its own for the impact particles.
+        ItemStack item = projectile.getItem().copy();
         if (!handlesItem(item)) {
             return false;
         }
