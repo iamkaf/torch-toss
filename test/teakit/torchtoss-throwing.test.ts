@@ -93,6 +93,39 @@ describe("Torch Toss", () => {
       .toEventuallyEqual(1, { timeout: "5s", interval: 100 });
     await ctx.commands.assert(`/execute unless block 0 70 ${Z + 5} minecraft:redstone_wall_torch`);
   });
+
+  test("drops a survival player's torch when nothing can hold it", async (ctx) => {
+    await prepare(ctx);
+    // Nothing holds a torch against the underside of a floating ledge.
+    await ctx.commands.assert(`/fill -4 76 ${Z + 2} 4 76 ${Z + 8} minecraft:stone`);
+
+    await ctx.commands.assert("/gamemode survival @s");
+    await throwAt(ctx, "torchtoss:throwable_torch", pos(0.5, 76, Z + 4.5), 3);
+
+    await expect(async () => (await ctx.commands.run('/execute if entity @e[type=minecraft:item,nbt={Item:{id:"torchtoss:throwable_torch"}}]')).result)
+      .toEventuallyEqual(1, { timeout: "5s", interval: 100 });
+    expect(await countInInventory(ctx, "torchtoss:throwable_torch")).toBe(2);
+  });
+
+  test("a thrown torch lands once and uses up one item in survival, none in creative", async (ctx) => {
+    for (const gameMode of ["creative", "survival"] as const) {
+      // Right in front of the player, then a few blocks away. The throws repeat because the client and
+      // the server race to handle the hit, so a problem on the client may not show on the first one.
+      for (const distance of [2, 8]) {
+        for (const count of [1, 5, 1, 5]) {
+          await prepare(ctx);
+          await ctx.commands.assert(`/fill -4 70 ${Z + distance} 4 75 ${Z + distance} minecraft:stone`);
+          await ctx.commands.assert(`/gamemode ${gameMode} @s`);
+          await throwAt(ctx, "torchtoss:throwable_torch", pos(0.5, 71.6, Z + distance), count);
+
+          await expect(async () => (await ctx.commands.run(`/fill -4 70 ${Z - 2} 4 78 ${Z + distance - 1} minecraft:air replace minecraft:wall_torch`)).result)
+            .toEventuallyEqual(1, { timeout: "5s", interval: 100 });
+          expect(await countInInventory(ctx, "torchtoss:throwable_torch")).toBe(gameMode === "creative" ? count : count - 1);
+          await ctx.commands.assert("/execute unless entity @e[type=minecraft:item,distance=..64]");
+        }
+      }
+    }
+  });
 });
 
 async function prepare(ctx: TeaKitTestContext) {
@@ -110,12 +143,17 @@ async function prepare(ctx: TeaKitTestContext) {
   await ctx.player.teleport(thrower);
 }
 
-/** Holds a throwable, aims, and throws it. */
-async function throwAt(ctx: TeaKitTestContext, throwable: ItemId, target: ReturnType<typeof pos>) {
+/** Holds a stack of a throwable, aims, and throws one. */
+async function throwAt(ctx: TeaKitTestContext, throwable: ItemId, target: ReturnType<typeof pos>, count = 1) {
   await ctx.player.teleport(thrower);
-  await ctx.commands.run(`/item replace entity @s weapon.mainhand with ${throwable}`);
+  await ctx.commands.run(`/item replace entity @s weapon.mainhand with ${throwable} ${count}`);
   await ctx.player.inventory().waitForItem(throwable, { selected: true, timeout: "5s" });
   await ctx.player.lookAt(target);
   await ctx.player.useItem();
   await ctx.runtime.wait(400);
+}
+
+/** Counts an item in the player's inventory without removing any. */
+async function countInInventory(ctx: TeaKitTestContext, item: ItemId): Promise<number> {
+  return (await ctx.commands.run(`/clear @s ${item} 0`)).result ?? 0;
 }
